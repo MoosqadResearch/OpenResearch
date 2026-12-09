@@ -1,0 +1,20 @@
+name: Publish merged research task
+on:
+  pull_request:
+    types: [closed]
+    paths: ['tasks/*.md']
+permissions: {}
+jobs:
+  publish:
+    if: github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    steps:
+      - name: Import approved task
+        env:
+          DESK_URL: https://research-desk-pilot-7f2c.profoundgoldfish4.chatgpt.site
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          curl --fail-with-body --retry 3 --retry-all-errors --max-time 45 \
+            -H 'Content-Type: application/json' \
+            --data "{\"pr\":$PR}" "${DESK_URL%/}/api/import"
+
