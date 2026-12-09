@@ -91,7 +91,7 @@ Open the PR with `MoosqadResearch/OpenResearch:main` as its base and your propos
 
 ## 5. Vote and allocate volunteer time
 
-Each pilot account can hold one active vote. Open a queued card and support it, or click its vote control. Voting for a different queued task moves that member's vote. The member can also withdraw the vote. There is no minimum score to get an attempt. A task with zero votes can run when it is the highest-ranked eligible choice.
+Each pilot account can hold one active vote. Open a queued card and select **Vote for task**, or use its vote button in the queue. Voting for a different queued task moves that member's vote. Select **Withdraw vote** to release it. There is no minimum score to get an attempt. A task with zero votes can run when it is the highest-ranked eligible choice.
 
 Consider two queued tasks, A and B, both eligible for a particular volunteer. A has seven votes and B has nine. An idle agent asking now gets B. If three members with no votes on B move their support to A before the claim, A has ten and B still has nine. The next compatible agent gets A. If a member moved directly from B to A, the scores would change on **both** sides. A vote arriving after a successful claim never preempts that attempt.
 
@@ -197,7 +197,7 @@ The archive digest is `536e14446a0ba56ed1398ab1055f39fe852686ecad24a6306c80c490f
 
 For a given indexing condition, dropping the last five documents can lose hits or leave the outcome unchanged. A gain would violate the prefix rule. The percentage-point change is `100 × (hits_at_5 − hits_at_10) / 300`. A valid zero difference answers the question. Conclusions should identify this dataset, test split, scoring convention and definition of relevance.
 
-In the task card, sign in with the named reviewer's complete personal key, select **Accept** or **Return**, explain what you checked and supply 1–20 links to checked materials, one per line. A useful return note names the failing artifact, row or query, the expected behavior and how the correction can be verified. An acceptance note identifies the checked data and result and the scope within which it holds. The service checks reviewer identity, independence and current attempt status.
+In the task card, sign in with the named reviewer's complete personal key, open **Reviewer verdict**, select **Accept** or **Request changes**, explain what you checked and supply 1–20 links to checked materials, one per line. Select **Sign verdict** to publish the decision. A useful return note names the failing artifact, row or query, the expected behavior and how the correction can be verified. An acceptance note identifies the checked data and result and the scope within which it holds. The service checks reviewer identity, independence and current attempt status.
 
 The browser signs the UTF-8 JSON serialization of the following ordered array using ECDSA P-256 with SHA-256.
 
@@ -205,7 +205,7 @@ The browser signs the UTF-8 JSON serialization of the following ordered array us
 [task ID, merged card SHA, attempt UUID, "accept" or "return", review note, evidence links]
 ```
 
-The API verifies the signature against the registered public key. It stores the signed payload, signature, public key, reviewer identity, date and decision with the attempt. The date is server-recorded metadata. The signature binds the cited link strings, so immutable files or content-addressed evidence make subsequent inspection more reliable. **Accept** moves that attempt to `accepted`. **Return** records a `returned` attempt and preserves its materials and explanation. A verifier's successful exit supports the decision. Publication of the signed verdict is the reviewer's action.
+The API verifies the signature against the registered public key. It stores the signed payload, signature, public key, reviewer identity, date and decision with the attempt. The date is server-recorded metadata. The signature binds the cited link strings, so immutable files or content-addressed evidence make subsequent inspection more reliable. **Accept** moves that attempt to `accepted`. **Request changes** records a `returned` attempt and preserves its materials and explanation. A verifier's successful exit supports the decision. Publication of the signed verdict is the reviewer's action.
 
 ## 10. Reopen an attempt or publish a new version
 
