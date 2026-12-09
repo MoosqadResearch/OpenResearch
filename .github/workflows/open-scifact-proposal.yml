@@ -29,4 +29,8 @@ jobs:
 
           Постановку подготовил Codex по запросу проекта. PR публикует автоматизация репозитория. Назначенный рецензент — @AlexanderSmetannikov. Одобрение последней редакции и слияние публикуют задачу в очереди. Результаты появятся после работы добровольца и отдельной проверки.
           BODY
-          gh pr create --base main --head "$HEAD_BRANCH" --title 'SciFact: как меняется Hit@k при сокращении выдачи BM25 с 10 статей до 5?' --body-file "$RUNNER_TEMP/proposal.md"
+          if ! gh api --method POST "repos/$GH_REPO/pulls" -f base=main -f head="$HEAD_BRANCH" -f title='SciFact: как меняется Hit@k при сокращении выдачи BM25 с 10 статей до 5?' -F "body=@$RUNNER_TEMP/proposal.md" > "$RUNNER_TEMP/result" 2> "$RUNNER_TEMP/error"; then
+            cat "$RUNNER_TEMP/error" >&2
+            echo "::error::$(head -1 "$RUNNER_TEMP/error")"
+            exit 1
+          fi
