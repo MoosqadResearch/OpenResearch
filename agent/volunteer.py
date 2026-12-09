@@ -22,6 +22,9 @@ HEARTBEAT = 20
 ROOT = Path(__file__).resolve().parent
 
 
+USER_AGENT = "MoosqadResearch-Volunteer/1.0"
+
+
 class ClientError(Exception):
     pass
 
@@ -53,7 +56,7 @@ class Hub:
 
     def fetch(self, path, data=None):
         req = request.Request(self.base + "/api/" + path, json.dumps(data).encode() if data is not None else None,
-                              headers={"Authorization": "Bearer " + self.token,
+                              headers={"User-Agent": USER_AGENT, "Authorization": "Bearer " + self.token,
                                        "Content-Type": "application/json"}, method="POST" if data is not None else "GET")
         try:
             with self.opener.open(req, timeout=8) as response:

@@ -13,7 +13,7 @@ import tempfile
 import urllib.request
 
 from recipe.dataset import ARCHIVE_SHA256
-from volunteer import ClientError, Hub
+from volunteer import ClientError, Hub, USER_AGENT
 
 HUB = "https://research-desk-pilot-7f2c.profoundgoldfish4.chatgpt.site"
 REPO = "moosqadresearch/openresearch"
@@ -30,7 +30,7 @@ def git(*args):
 
 
 def check_queue():
-    req = urllib.request.Request(HUB + "/api/queue?view=english", headers={"Accept": "application/json"})
+    req = urllib.request.Request(HUB + "/api/queue?view=english", headers={"Accept": "application/json", "User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=15) as resp:
         queue = json.load(resp)
     if queue["repository"].lower() != REPO:
@@ -84,7 +84,8 @@ def dataset_file(path):
                 with Path(supplied).open("rb") as src:
                     shutil.copyfileobj(src, dest)
             else:
-                with urllib.request.urlopen(ARCHIVE, timeout=60) as src:
+                download = urllib.request.Request(ARCHIVE, headers={"User-Agent": USER_AGENT})
+                with urllib.request.urlopen(download, timeout=60) as src:
                     shutil.copyfileobj(src, dest)
             dest.flush()
             if hashlib.sha256(tmp.read_bytes()).hexdigest() != ARCHIVE_SHA256:

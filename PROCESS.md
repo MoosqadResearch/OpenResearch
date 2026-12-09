@@ -66,7 +66,7 @@ Write new task cards in English. Copy the template to `tasks/<id>.md`. The file 
 
 For example, “verify all 600 query/field outcomes against relevance judgments” gives a reviewer an exact target. “Show that a shorter list works well” leaves the criterion open to interpretation. Include the failing cases a reviewer should catch, such as missing queries, duplicate rows and a corpus with the wrong digest.
 
-Use a fresh branch from the default branch of your clone. Replace the example ID with the ID in your card. Edit the file before staging it and check the file list in the PR.
+If you have write access to the task repository, clone it directly. An outside contributor can fork the repository on GitHub and clone their fork. Start a fresh branch from the current upstream default branch. Replace the example ID with the ID in your card. Edit the file before staging it and check the file list in the PR.
 
 ```sh
 git switch -c proposal/my-research-question
@@ -77,7 +77,7 @@ git commit -m "Propose the research question and acceptance criteria"
 git push -u origin proposal/my-research-question
 ```
 
-Open the PR into the group's default branch and request the reviewer named in the card. GitHub's CODEOWNERS entry helps route task-card reviews to the pilot reviewer. The importer checks the reviewer actually named in this particular card. [Repository pull requests](https://github.com/MoosqadResearch/OpenResearch/pulls) · [CODEOWNERS](.github/CODEOWNERS)
+Open the PR with `MoosqadResearch/OpenResearch:main` as its base and your proposal branch as its head. For a fork, use GitHub’s **compare across forks** option and select the branch from your fork. Confirm the **Files changed** tab contains exactly the card, then request the reviewer named in it. If GitHub does not offer you the review-request control, name the reviewer in the PR description so a maintainer can route the request. GitHub's CODEOWNERS entry helps route task-card reviews to the pilot reviewer. The importer checks the reviewer actually named in this particular card. [Repository pull requests](https://github.com/MoosqadResearch/OpenResearch/pulls) · [CODEOWNERS](.github/CODEOWNERS)
 
 ## 4. Review, merge and publish the exact revision
 
