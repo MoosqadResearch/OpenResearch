@@ -13,7 +13,7 @@ ARCHIVE_SHA256 = "536e14446a0ba56ed1398ab1055f39fe852686ecad24a6306c80c490fa8e01
 def load(archive):
     data = Path(archive).read_bytes()
     if hashlib.sha256(data).hexdigest() != ARCHIVE_SHA256:
-        raise ValueError("Неверная контрольная сумма архива SciFact.")
+        raise ValueError("The SciFact archive digest does not match the registered dataset.")
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         documents = {}
         for line in z.open("scifact/corpus.jsonl"):
@@ -30,5 +30,5 @@ def load(archive):
                     relevant[int(row["query-id"])].add(int(row["corpus-id"]))
     queries = {qid: texts[qid] for qid in sorted(relevant)}
     if len(queries) != 300 or len(documents) != 5183:
-        raise ValueError("Непредусмотренный размер корпуса или тестовой выборки.")
+        raise ValueError("Unexpected corpus size or test split size.")
     return documents, queries, dict(relevant)

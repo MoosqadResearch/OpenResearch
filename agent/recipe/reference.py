@@ -10,24 +10,24 @@ def read_rankings(path, query_ids, documents):
     with path.open(encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f, delimiter="\t")
         if reader.fieldnames != ["query_id", "title_top10", "combined_top10"]:
-            raise ValueError("Неверная схема rankings.tsv.")
+            raise ValueError("Unexpected rankings.tsv columns.")
         for row in reader:
             if None in row:
-                raise ValueError("Лишние столбцы в rankings.tsv.")
+                raise ValueError("Extra columns in rankings.tsv.")
             qid = int(row["query_id"])
             if qid in rankings:
-                raise ValueError(f"Повтор запроса {qid}.")
+                raise ValueError(f"Duplicate query {qid}.")
             pair = []
             for name in ("title_top10", "combined_top10"):
                 ranked = tuple(map(int, row[name].split()))
                 if len(ranked) != 10 or len(set(ranked)) != 10 or set(ranked) - documents:
-                    raise ValueError(f"Некорректная выдача для {qid}, {name}.")
+                    raise ValueError(f"Invalid ranked list for query {qid}, field {name}.")
                 pair.append(ranked)
             rankings[qid] = pair
     if set(rankings) != query_ids:
         missing = sorted(query_ids - set(rankings))
         extra = sorted(set(rankings) - query_ids)
-        raise ValueError(f"Покрытие запросов: отсутствуют {missing}, лишние {extra}.")
+        raise ValueError(f"Query coverage mismatch: missing {missing}, extra {extra}.")
     return rankings
 
 
@@ -64,5 +64,5 @@ def check_reference(documents, queries, submitted, field):
         scores = [round(sum(doc.get(term, 0) for term in terms), 12) for doc in weighted_docs]
         top = heapq.nsmallest(10, range(n), key=lambda i: (-scores[i], doc_ids[i]))
         if tuple(doc_ids[i] for i in top) != submitted[qid][field]:
-            raise ValueError(f"Невоспроизводимая выдача для запроса {qid}, метод {field}.")
+            raise ValueError(f"Ranked list could not be reproduced for query {qid}, field {field}.")
 

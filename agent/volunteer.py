@@ -43,9 +43,9 @@ class Hub:
         url = parse.urlsplit(self.base)
         localhost = url.hostname in {"localhost", "127.0.0.1", "::1"}
         if url.scheme != "https" and not (url.scheme == "http" and localhost):
-            raise ClientError("Укажите DESK_URL с HTTPS или локальным HTTP.")
+            raise ClientError("Set DESK_URL to an HTTPS URL or a loopback HTTP address.")
         if url.username or url.password or url.query or url.fragment or not self.token:
-            raise ClientError("Проверьте DESK_URL и DESK_TOKEN.")
+            raise ClientError("Set DESK_URL and supply a personal credential through DESK_KEY_FILE or DESK_TOKEN.")
         self.opener = request.build_opener(NoRedirect())
 
     def post(self, path, data):
@@ -59,9 +59,9 @@ class Hub:
             with self.opener.open(req, timeout=8) as response:
                 return json.load(response)
         except error.HTTPError as exc:
-            raise ClientError(f"HTTP {exc.code} при {path}: {exc.read(1024).decode(errors='replace')}") from exc
+            raise ClientError(f"HTTP {exc.code} for {path}: {exc.read(1024).decode(errors='replace')}") from exc
         except (OSError, ValueError) as exc:
-            raise ClientError(f"Ошибка связи с {path}: {exc}") from exc
+            raise ClientError(f"Could not reach {path}: {exc}") from exc
 
 
 def write_record(path, data):
@@ -78,31 +78,31 @@ def read_config(path):
     cfg = json.loads(path.read_text(encoding="utf-8"))
     limits = cfg["limits"]
     if any(type(limits[k]) is not int or limits[k] <= 0 for k in ("minutes", "cores", "memory_mib")) or limits.get("cost") != 0:
-        raise ClientError("Задайте положительные целые лимиты minutes, cores, memory_mib и cost=0.")
+        raise ClientError("Set minutes, cores and memory_mib to positive integers and cost to 0.")
     cfg.setdefault("tasks", {})
     cfg.setdefault("handlers", {})
     if not cfg["topics"] or not (cfg["tasks"] or cfg["handlers"]) or not isinstance(cfg["tools"], list):
-        raise ClientError("Укажите темы и хотя бы одну разрешённую задачу или тематический обработчик.")
+        raise ClientError("Select a topic and configure at least one task or topic handler.")
     for key, job in cfg["tasks"].items():
         if not name_ok(key) or not re.fullmatch(r"[a-f0-9]{40}", job["commit"]):
-            raise ClientError(f"Задайте точный commit (40 hex) для {key}.")
+            raise ClientError(f"Set a full 40-character commit SHA for {key}.")
     if not set(cfg["handlers"]).issubset(cfg["topics"]):
-        raise ClientError("Тема обработчика должна быть явно разрешена владельцем.")
+        raise ClientError("Add the handler topic to the owner's allowed topics.")
     for job in [*cfg["tasks"].values(), *cfg["handlers"].values()]:
         if not re.search(r"@sha256:[a-f0-9]{64}$", job["image"]) and not re.fullmatch(r"sha256:[a-f0-9]{64}", job["image"]):
-            raise ClientError("Закрепите Docker image по digest или полному локальному ID.")
+            raise ClientError("Pin the Docker image by its digest or full local image ID.")
         if not job["command"] or not all(isinstance(x, str) and x for x in job["command"]):
-            raise ClientError("command должен быть непустым массивом аргументов.")
+            raise ClientError("Supply command as a nonempty argument list.")
         job["input"] = str((path.parent / job["input"]).resolve(strict=True))
         if not Path(job["input"]).is_dir() or "," in job["input"]:
-            raise ClientError("Нужен каталог input без запятых в пути.")
+            raise ClientError("Choose an input directory whose path contains no commas.")
         names = job["artifacts"] + job.get("source_artifacts", [])
         if not names or len(names) > 18 or len(set(names)) != len(names) or not all(name_ok(x) for x in names):
-            raise ClientError("Укажите от 1 до 18 уникальных имён артефактов.")
+            raise ClientError("Specify 1 to 18 distinct artifact filenames.")
         if job.get("summary_file") is not None and job["summary_file"] not in job["artifacts"]:
-            raise ClientError("summary_file должен входить в список artifacts.")
+            raise ClientError("Include summary_file in the artifacts list.")
         if {"attempt-status.json", "environment.json"}.intersection(names):
-            raise ClientError("Имена attempt-status.json и environment.json зарезервированы.")
+            raise ClientError("The runner reserves attempt-status.json and environment.json.")
     return cfg
 
 
@@ -150,9 +150,9 @@ def run_container(job, limits, attempt, directory, pulse):
     end = time.monotonic() + (deadline - time.time())
     cores = min(limits["cores"], attempt["cores"], task["cores"])
     if not math.isfinite(deadline) or cores <= 0 or seconds <= 0 or task["cores"] > limits["cores"]:
-        raise ClientError("Некорректный бюджет.")
+        raise ClientError("Invalid resource budget.")
     if task["commit"] != job["commit"] or task["cost"] != 0 or attempt["cost"] != 0:
-        raise ClientError("Версия задания или тариф расходятся с разрешением владельца.")
+        raise ClientError("The task revision or cost exceeds the owner's authorization.")
     out = directory / "output"
     out.mkdir()
     out.chmod(0o777)  # Parent is owner-private; container runs as nobody.
@@ -178,21 +178,21 @@ def run_container(job, limits, attempt, directory, pulse):
                  "commit": task["commit"], "cpu_limit": cores, "memory_mib": limits["memory_mib"],
                  "cost": 0, "network": "none", "deadline": deadline})
     if end <= time.monotonic():
-        return "partial", "До запуска исчерпан лимит времени."
+        return "partial", "The deadline passed before the command started."
     process = None
     try:
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, start_new_session=True)
         while True:
             if time.monotonic() >= end:
-                return "partial", "Исчерпан лимит времени. Доступные материалы сохранены."
+                return "partial", "The time limit expired. Available work has been retained."
             if pulse.lost.is_set():
-                return "partial", "Связь с очередью прервалась. Доступные материалы сохранены."
+                return "partial", "The queue connection was lost. Available work has been retained."
             code = process.poll()
             if code is not None:
                 if code == 0:
-                    return "submit", "Команда завершилась. Результаты приложены."
-                return "partial", f"Контейнер завершился с кодом {code}."
+                    return "submit", "The command completed. Results are attached."
+                return "partial", f"The container exited with status {code}."
             time.sleep(min(0.2, max(0, end - time.monotonic())))
     finally:
         if process is not None:
@@ -211,7 +211,7 @@ def prepare_delivery(job, directory, attempt_id, endpoint, summary):
                        [(n, Path(job["input"])) for n in job.get("source_artifacts", [])]):
         f = base / name
         if f.is_symlink() or not f.is_file() or f.stat().st_size > MAX_FILE:
-            summary += f" Нет доступного файла в пределах 1 МиБ: {name}."
+            summary += f" Missing, inaccessible or larger than 1 MiB: {name}."
             endpoint = "partial"
         else:
             # Freeze source and output so a later delivery retry sends identical bytes.
@@ -222,7 +222,7 @@ def prepare_delivery(job, directory, attempt_id, endpoint, summary):
         try:
             summary = report.read_text(encoding="utf-8").strip()[:2000] or summary
         except (OSError, UnicodeError):
-            endpoint, summary = "partial", "Текст итога не удалось прочитать в UTF-8."
+            endpoint, summary = "partial", "The report could not be read as UTF-8."
     if (directory / "environment.json").exists():
         shutil.copyfile(directory / "environment.json", directory / "upload/environment.json")
         files.append("environment.json")
@@ -253,12 +253,12 @@ def deliver(hub, directory):
     except ClientError:
         if state["endpoint"] != "submit":
             raise
-        queued = hub.fetch("queue")
+        queued = hub.fetch("queue?view=english")
         expired = any(a["id"] == state["attempt"] and a["status"] == "paused"
                       for t in queued["tasks"] for a in t["attempts"])
         if not expired:
             raise
-        state.update(endpoint="partial", summary="Бронь закончилась до доставки. " + state["summary"])
+        state.update(endpoint="partial", summary="The lease expired before delivery. " + state["summary"])
         write_record(record, state)
         hub.post("partial", {**payload, "summary": state["summary"]})
     state["delivered"] = datetime.now(timezone.utc).isoformat()
@@ -268,7 +268,7 @@ def deliver(hub, directory):
 def run_once(hub, cfg, runs):
     tasks = dict(cfg["tasks"])
     if cfg["handlers"]:
-        for task in hub.fetch("queue")["tasks"]:
+        for task in hub.fetch("queue?view=english")["tasks"]:
             ident, topic = task["id"], task["topic"]
             if ident in cfg["tasks"] or task["status"] != "queued" or topic not in cfg["handlers"]:
                 continue
@@ -277,25 +277,25 @@ def run_once(hub, cfg, runs):
             tasks[ident] = {**cfg["handlers"][topic], "commit": task["commit"]}
     if not tasks:
         return False
-    attempt = hub.post("claim", {"ids": list(tasks),
+    attempt = hub.post("claim?view=english", {"ids": list(tasks),
                        "revisions": {k: v["commit"] for k, v in tasks.items()}})["attempt"]
     if not attempt:
         return False
     ident = attempt["id"]
     if not name_ok(ident) or attempt["task"]["id"] not in tasks:
-        raise ClientError("Очередь вернула неподдерживаемое задание.")
+        raise ClientError("The queue returned an unsupported task.")
     job = tasks[attempt["task"]["id"]]
     directory = runs / ident
     directory.mkdir(mode=0o700)
     (directory / "upload").mkdir()
-    print(f"Попытка {ident}, материалы: {directory}", flush=True)
+    print(f"Attempt {ident}. Working directory: {directory}", flush=True)
     interrupted = False
     with Pulse(hub, ident) as pulse:
         try:
             endpoint, summary = run_container(job, cfg["limits"], attempt, directory, pulse)
         except (ClientError, OSError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
             interrupted = isinstance(exc, KeyboardInterrupt)
-            endpoint, summary = "partial", f"Выполнение остановлено: {type(exc).__name__}: {exc}"
+            endpoint, summary = "partial", f"Execution stopped: {type(exc).__name__}: {exc}"
         prepare_delivery(job, directory, ident, endpoint, summary)
         deliver(hub, directory)
     if interrupted:
@@ -308,11 +308,11 @@ def main():
     parser.add_argument("--config", type=Path, default=Path("volunteer.json"))
     parser.add_argument("--runs", type=Path, default=Path("desk-runs"))
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("register", help="Сохранить разрешения и лимиты владельца.")
-    sub.add_parser("once", help="Взять максимум одно совместимое задание.")
-    watch = sub.add_parser("watch", help="Получать совместимые задания до Ctrl+C.")
+    sub.add_parser("register", help="Register the owner's permissions and limits.")
+    sub.add_parser("once", help="Claim at most one compatible task.")
+    watch = sub.add_parser("watch", help="Claim compatible tasks until interrupted.")
     watch.add_argument("--interval", type=int, default=15)
-    recover = sub.add_parser("deliver", help="Повторить доставку сохранённых материалов.")
+    recover = sub.add_parser("deliver", help="Retry delivery of locally retained files.")
     recover.add_argument("directory", type=Path)
     args = parser.parse_args()
     hub = Hub()
@@ -322,20 +322,20 @@ def main():
     cfg = read_config(args.config.resolve())
     if args.action == "register":
         hub.post("volunteer", preferences(cfg))
-        print("Настройки добровольца сохранены.")
+        print("Volunteer settings saved.")
         return
     for image in {j["image"] for j in [*cfg["tasks"].values(), *cfg["handlers"].values()]}:
         subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL,
                        check=True, timeout=15)
     runs = args.runs.resolve()
     if "," in str(runs):
-        raise ClientError("Укажите --runs без запятых в пути.")
+        raise ClientError("Choose a --runs path without commas.")
     runs.mkdir(mode=0o700, parents=True, exist_ok=True)
     # Reconcile settings on startup even when the owner has changed the config on disk.
     hub.post("volunteer", preferences(cfg))
     if args.action == "once":
         if not run_once(hub, cfg, runs):
-            print("Нет совместимых задач.")
+            print("No compatible tasks are available.")
         return
     while True:
         run_once(hub, cfg, runs)

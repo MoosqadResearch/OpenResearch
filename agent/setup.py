@@ -30,7 +30,7 @@ def git(*args):
 
 
 def check_queue():
-    req = urllib.request.Request(HUB + "/api/queue", headers={"Accept": "application/json"})
+    req = urllib.request.Request(HUB + "/api/queue?view=english", headers={"Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=15) as resp:
         queue = json.load(resp)
     if queue["repository"].lower() != REPO:
@@ -54,9 +54,18 @@ def check_queue():
     if not match:
         raise ValueError("Expected a JSON task card at the merged commit.")
     spec = json.loads(match.group(1))
-    for field, value in spec.items():
-        if field not in task or task[field] != value:
-            raise ValueError("Mismatch between queue and committed card: " + field)
+    if "translations" in task and task["translations"] != spec.get("translations"):
+        raise ValueError("The translation record differs from the reviewed card.")
+    # A pre-localization hub returns the original card. New hubs may promote the
+    # reviewed English text to top-level fields. All resource and role metadata
+    # match the same pinned source in both representations.
+    original = {k: v for k, v in spec.items() if k != "translations"}
+    if "method" in task:
+        original["method"] = data[match.end():].strip()
+    approved_english = {**original, **spec.get("translations", {}).get("en", {})}
+    if not any(all(type(task.get(k)) is type(v) and task[k] == v for k, v in candidate.items())
+               for candidate in (original, approved_english)):
+        raise ValueError("The queue does not match a reviewed representation of the committed task.")
     if task["reviewer"] != "alexandersmetannikov" or task["topic"] != "search" or task["tools"] != ["python"] or (
         task["minutes"], task["cores"], task["cost"]) != (30, 1, 0):
         raise ValueError("This recipe supports only the registered 30-minute, 1-CPU SciFact protocol.")
@@ -125,7 +134,7 @@ def main():
             raise ValueError("Set DESK_KEY_FILE to your own volunteer credential.")
         os.environ["DESK_URL"] = HUB
         os.environ.pop("DESK_TOKEN", None)
-        me = Hub().fetch("queue").get("me")
+        me = Hub().fetch("queue?view=english").get("me")
         if not me or me.lower() in {task["author"].lower(), task["reviewer"].lower()}:
             raise ValueError("This pilot invitation is for a volunteer other than the author or reviewer.")
     config = prepare(task)

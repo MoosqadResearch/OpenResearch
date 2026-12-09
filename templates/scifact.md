@@ -1,11 +1,11 @@
 ```json
 {
   "id": "scifact",
-  "title": "Что меняется в выдаче BM25 при добавлении аннотации?",
-  "question": "Какова доля тестовых запросов SciFact с хотя бы одной релевантной статьёй в первой десятке при индексации заголовка и при добавлении аннотации?",
-  "goal": "Выбрать поля для индексации научных статей по результату на одном воспроизводимом тесте.",
-  "criteria": "Обе выдачи содержат по десять уникальных документов для каждого из 300 тестовых запросов. Рецензент независимо воспроизводит порядок и показатели по закреплённому архиву. Любое направление эффекта, в том числе равенство, допустимо.",
-  "deliverables": "Код запуска, его версия и зависимости; rankings.tsv для двух методов, summary.json и вывод с указанием границ теста.",
+  "title": "Does adding abstracts improve BM25 retrieval on SciFact?",
+  "question": "For how many SciFact test queries does the first ten contain a relevant paper when BM25 indexes titles alone and when it indexes titles with abstracts?",
+  "goal": "Choose which fields to index for a scientific search prototype using one reproducible retrieval test.",
+  "criteria": "Return ten unique papers per method for each of the 300 test queries. An independent reviewer must reproduce the order and both hit rates from the pinned archive. Either method may win, and a tie is a valid result.",
+  "deliverables": "Provide the code, its runtime and dependencies, rankings.tsv for both methods, summary.json, and a written conclusion stating the limits of the experiment.",
   "topic": "search",
   "tools": ["python"],
   "minutes": 30,
@@ -15,10 +15,10 @@
 }
 ```
 
-## Данные и метод
+## Dataset and method
 
-Берём 5 183 документа и запросы из `qrels/test.tsv` архива BEIR SciFact с SHA-256 `536e14446a0ba56ed1398ab1055f39fe852686ecad24a6306c80c490fa8e0165`. Используем только текст запроса, заголовок статьи, а во втором методе также аннотацию, присоединённую через пробел. [Описание и архив BEIR](https://github.com/beir-cellar/beir#beir-datasets-available)
+Use the 5,183 documents and the query IDs in `qrels/test.tsv` from the BEIR SciFact archive with SHA-256 `536e14446a0ba56ed1398ab1055f39fe852686ecad24a6306c80c490fa8e0165`. The query text is identical for both methods. In the second condition, join the title, a space and the abstract. [BEIR dataset and archive](https://github.com/beir-cellar/beir#beir-datasets-available)
 
-В обоих вариантах BM25 использует k1 = 1.2, b = 0.75. Токены — совпадения `[a-z0-9]+` после перевода текста в нижний регистр. Все слова сохраняются. Каждое уникальное слово запроса учитывается один раз. IDF равен ln(1 + (N − df + 0.5)/(df + 0.5)). Итоговый балл округляется до 12 знаков; при равенстве первым идёт документ с меньшим числовым идентификатором.
+For both indexes use BM25 with k1 = 1.2 and b = 0.75. Lowercase the text, extract every token matching `[a-z0-9]+`, and count each unique query term once. Use IDF = ln(1 + (N − df + 0.5)/(df + 0.5)). Round each final score to twelve decimal places and resolve ties by ascending numeric document ID.
 
-Попаданием считаем хотя бы один документ с положительной оценкой релевантности в первых десяти. В итогах указываем число попаданий для каждого метода, сколько запросов приобрели попадание и сколько его потеряли. Автор ограничивает вывод этой версией корпуса, выбранной метрикой и параметрами.
+A query scores a hit when at least one paper with a positive relevance judgment appears among its first ten results. Report hit counts for both methods and the number of queries that gained or lost a hit. Limit the conclusion to this corpus version, metric and BM25 configuration.

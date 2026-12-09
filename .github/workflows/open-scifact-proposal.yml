@@ -23,13 +23,13 @@ jobs:
           existing="$(gh pr list --head "$HEAD_BRANCH" --base main --state all --json number --jq 'length')"
           if [ "$existing" != 0 ]; then exit 0; fi
           cat > "$RUNNER_TEMP/proposal.md" <<'BODY'
-          Первое исследование MoosqadResearch. На одних и тех же 300 размеченных запросах SciFact предлагаем измерить, сколько запросов теряют релевантную статью при сокращении выдачи BM25 с десяти документов до пяти. Сравним индексы по заголовкам и по заголовкам с аннотациями.
+          The first MoosqadResearch study asks how many of the same 300 SciFact queries lose a relevant paper when the BM25 ranking is cut from ten documents to five. Compare title-only indexing with titles plus abstracts.
 
-          В карточке закреплены архив данных и его контрольная сумма, токенизация и параметры BM25, правила разрешения ничьих, состав выдачи и критерии независимой проверки. Лимит попытки — одно ядро, 30 минут, без платных API.
+          The card pins the data archive and its digest, tokenization, BM25 parameters, tie handling, outputs and independent review criteria. One attempt may use one CPU core for up to 30 minutes with zero paid API spend.
 
-          Постановку подготовил Codex по запросу проекта. PR публикует автоматизация репозитория. Назначенный рецензент — @AlexanderSmetannikov. Одобрение последней редакции и слияние публикуют задачу в очереди. Результаты появятся после работы добровольца и отдельной проверки.
+          Codex prepared the proposal at the project's request. Repository automation opened this PR for independent review by @AlexanderSmetannikov. The reviewer's approval on the final revision and a merge publish the task to the queue.
           BODY
-          if ! gh api --method POST "repos/$GH_REPO/pulls" -f base=main -f head="$HEAD_BRANCH" -f title='SciFact: как меняется Hit@k при сокращении выдачи BM25 с 10 статей до 5?' -F "body=@$RUNNER_TEMP/proposal.md" > "$RUNNER_TEMP/result" 2> "$RUNNER_TEMP/error"; then
+          if ! gh api --method POST "repos/$GH_REPO/pulls" -f base=main -f head="$HEAD_BRANCH" -f title='SciFact: how does Hit@k change when a BM25 ranking is cut from ten papers to five?' -F "body=@$RUNNER_TEMP/proposal.md" > "$RUNNER_TEMP/result" 2> "$RUNNER_TEMP/error"; then
             cat "$RUNNER_TEMP/error" >&2
             echo "::error::$(head -1 "$RUNNER_TEMP/error")"
             exit 1
