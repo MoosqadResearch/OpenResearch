@@ -1,0 +1,32 @@
+name: Open the first SciFact proposal
+on:
+  push:
+    branches: [proposal/scifact-cutoff]
+    paths: [tasks/scifact-cutoff.md]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  propose:
+    if: github.repository == 'MoosqadResearch/OpenResearch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: MoosqadResearch/OpenResearch
+      HEAD_BRANCH: proposal/scifact-cutoff
+    steps:
+      - name: Open the proposal for independent review
+        run: |
+          set -eu
+          existing="$(gh pr list --head "$HEAD_BRANCH" --base main --state all --json number --jq 'length')"
+          if [ "$existing" != 0 ]; then exit 0; fi
+          cat > "$RUNNER_TEMP/proposal.md" <<'BODY'
+          Первое исследование MoosqadResearch. На одних и тех же 300 размеченных запросах SciFact предлагаем измерить, сколько запросов теряют релевантную статью при сокращении выдачи BM25 с десяти документов до пяти. Сравним индексы по заголовкам и по заголовкам с аннотациями.
+
+          В карточке закреплены архив данных и его контрольная сумма, токенизация и параметры BM25, правила разрешения ничьих, состав выдачи и критерии независимой проверки. Лимит попытки — одно ядро, 30 минут, без платных API.
+
+          Постановку подготовил Codex по запросу проекта. PR публикует автоматизация репозитория. Назначенный рецензент — @AlexanderSmetannikov. Одобрение последней редакции и слияние публикуют задачу в очереди. Результаты появятся после работы добровольца и отдельной проверки.
+          BODY
+          gh pr create --base main --head "$HEAD_BRANCH" --title 'SciFact: как меняется Hit@k при сокращении выдачи BM25 с 10 статей до 5?' --body-file "$RUNNER_TEMP/proposal.md"
